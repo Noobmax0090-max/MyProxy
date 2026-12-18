@@ -1,5 +1,6 @@
 using System;
 using System.Drawing;
+using System.Drawing.Drawing2D;
 using System.Linq;
 using System.Windows.Forms;
 
@@ -11,8 +12,8 @@ public class ProxyDialog : Form
 
     private readonly ProxyItem _initial;
     private TextBox _quick, _name, _host, _port, _user, _pass;
-    private ComboBox _type;
-    private int _y = 12;
+    private SegmentControl _type;
+    private int _y;
 
     private class Parsed
     {
@@ -24,48 +25,71 @@ public class ProxyDialog : Form
     {
         _initial = initial;
         Text = initial == null ? "Новый прокси" : "Редактировать прокси";
-        FormBorderStyle = FormBorderStyle.FixedDialog;
-        MaximizeBox = false;
-        MinimizeBox = false;
+        FormBorderStyle = FormBorderStyle.None;
         StartPosition = FormStartPosition.CenterParent;
-        ClientSize = new Size(430, 400);
-        Font = new Font("Segoe UI", 10f);
+        ShowInTaskbar = false;
+        ClientSize = new Size(460, 470);
+        BackColor = Theme.Panel;
+        ForeColor = Theme.Text;
+        Font = Theme.Regular;
+        DoubleBuffered = true;
+        KeyPreview = true;
 
-        _quick = AddText("Быстрый ввод", "");
+        MouseDown += (s, e) => { if (e.Button == MouseButtons.Left) Gfx.Drag(Handle); };
+
+        var title = new Label
+        {
+            Text = Text, AutoSize = false, Left = 24, Top = 18, Width = 412, Height = 30,
+            Font = Theme.Semi, ForeColor = Theme.Text, BackColor = Theme.Panel
+        };
+        title.MouseDown += (s, e) => { if (e.Button == MouseButtons.Left) Gfx.Drag(Handle); };
+        Controls.Add(title);
+
+        _y = 60;
+        _quick = AddField("Быстрый ввод: ip:port:логин:пароль или socks5://user:pass@host:port", 24, 412, "", false);
+        _y += 66;
+        _name = AddField("Название", 24, 412, initial != null ? initial.Name : "", false);
+        _y += 66;
+
         Controls.Add(new Label
         {
-            Text = "Вставь строку: ip:port:логин:пароль или socks5://user:pass@host:port",
-            Left = 12, Top = _y - 4, Width = 400, Height = 40, ForeColor = Color.Gray
+            Text = "Тип", AutoSize = false, Left = 24, Top = _y, Width = 412, Height = 18,
+            ForeColor = Theme.Muted, Font = Theme.Small, BackColor = Theme.Panel
         });
-        _y += 44;
-
-        _name = AddText("Название", initial?.Name ?? "");
-
-        Controls.Add(new Label { Text = "Тип", Left = 12, Top = _y + 4, Width = 130 });
-        _type = new ComboBox { Left = 150, Top = _y, Width = 260, DropDownStyle = ComboBoxStyle.DropDownList };
-        _type.Items.AddRange(new object[] { "SOCKS5", "HTTP", "HTTPS" });
-        _type.SelectedIndex = (int)(initial?.Type ?? ProxyType.Socks5);
+        _type = new SegmentControl(new string[] { "SOCKS5", "HTTP", "HTTPS" })
+        {
+            Left = 24, Top = _y + 20, Width = 412, Height = 38, BackColor = Theme.Panel,
+            Index = (int)(initial != null ? initial.Type : ProxyType.Socks5)
+        };
         Controls.Add(_type);
-        _y += 34;
+        _y += 66;
 
-        _host = AddText("Хост / IP", initial?.Host ?? "");
-        _port = AddText("Порт", initial != null ? initial.Port.ToString() : "");
-        _user = AddText("Логин", initial?.User ?? "");
-        _pass = AddText("Пароль", initial?.Pass ?? "");
+        _host = AddField("Хост / IP", 24, 290, initial != null ? initial.Host : "", false);
+        _port = AddField("Порт", 324, 112, initial != null ? initial.Port.ToString() : "", false);
+        _y += 66;
 
-        var ok = new Button { Text = "Сохранить", Left = 200, Top = _y + 10, Width = 100, Height = 32 };
-        var cancel = new Button { Text = "Отмена", Left = 310, Top = _y + 10, Width = 100, Height = 32, DialogResult = DialogResult.Cancel };
-        ok.Click += OnOk;
-        Controls.Add(ok);
+        _user = AddField("Логин", 24, 201, initial != null ? initial.User : "", false);
+        _pass = AddField("Пароль", 235, 201, initial != null ? initial.Pass : "", true);
+        _y += 70;
+
+        var save = new GradientButton { Text = "Сохранить", Left = 196, Top = _y, Width = 130, Height = 40, BackColor = Theme.Panel };
+        var cancel = new GradientButton { Text = "Отмена", Left = 336, Top = _y, Width = 100, Height = 40, BackColor = Theme.Panel, Secondary = true };
+        save.Click += OnOk;
+        cancel.Click += (s, e) => { DialogResult = DialogResult.Cancel; };
+        Controls.Add(save);
         Controls.Add(cancel);
-        AcceptButton = ok;
-        CancelButton = cancel;
+
+        KeyDown += (s, e) =>
+        {
+            if (e.KeyCode == Keys.Escape) { e.SuppressKeyPress = true; DialogResult = DialogResult.Cancel; }
+            else if (e.KeyCode == Keys.Enter) { e.SuppressKeyPress = true; OnOk(null, EventArgs.Empty); }
+        };
 
         _quick.TextChanged += (s, e) =>
         {
             var p = Parse(_quick.Text);
             if (p == null) return;
-            if (p.Type.HasValue) _type.SelectedIndex = (int)p.Type.Value;
+            if (p.Type.HasValue) _type.Index = (int)p.Type.Value;
             _host.Text = p.Host;
             _port.Text = p.Port;
             _user.Text = p.User;
@@ -73,12 +97,40 @@ public class ProxyDialog : Form
         };
     }
 
-    private TextBox AddText(string label, string value)
+    protected override void OnHandleCreated(EventArgs e)
     {
-        Controls.Add(new Label { Text = label, Left = 12, Top = _y + 4, Width = 130 });
-        var tb = new TextBox { Left = 150, Top = _y, Width = 260, Text = value };
-        Controls.Add(tb);
-        _y += 34;
+        base.OnHandleCreated(e);
+        Gfx.RoundWindow(Handle);
+    }
+
+    protected override void OnPaint(PaintEventArgs e)
+    {
+        base.OnPaint(e);
+        using (var pen = new Pen(Theme.Border, 1f))
+            e.Graphics.DrawRectangle(pen, 0, 0, Width - 1, Height - 1);
+        using (var gb = new LinearGradientBrush(new RectangleF(0, 0, Width, 3), Theme.A, Theme.B, 0f))
+            e.Graphics.FillRectangle(gb, 0, 0, Width, 3);
+    }
+
+    private TextBox AddField(string label, int x, int w, string value, bool pass)
+    {
+        Controls.Add(new Label
+        {
+            Text = label, AutoSize = false, Left = x, Top = _y, Width = w, Height = 18,
+            ForeColor = Theme.Muted, Font = Theme.Small, BackColor = Theme.Panel
+        });
+        var box = new RoundedBox { Left = x, Top = _y + 20, Width = w, Height = 38, BackColor = Theme.Panel };
+        var tb = new TextBox
+        {
+            BorderStyle = BorderStyle.None, BackColor = Theme.Card, ForeColor = Theme.Text,
+            Font = Theme.Regular, Text = value, Left = 12, Width = w - 24,
+            UseSystemPasswordChar = pass
+        };
+        tb.Top = (box.Height - tb.PreferredHeight) / 2;
+        tb.Enter += (s, e) => { box.Highlight = true; box.Invalidate(); };
+        tb.Leave += (s, e) => { box.Highlight = false; box.Invalidate(); };
+        box.Controls.Add(tb);
+        Controls.Add(box);
         return tb;
     }
 
@@ -90,23 +142,23 @@ public class ProxyDialog : Form
             MessageBox.Show("Укажи хост или IP.");
             return;
         }
-        if (!int.TryParse(_port.Text.Trim(), out int port) || port < 1 || port > 65535)
+        int port;
+        if (!int.TryParse(_port.Text.Trim(), out port) || port < 1 || port > 65535)
         {
             MessageBox.Show("Порт должен быть числом от 1 до 65535.");
             return;
         }
         Result = new ProxyItem
         {
-            Id = _initial?.Id ?? Guid.NewGuid().ToString(),
+            Id = _initial != null ? _initial.Id : Guid.NewGuid().ToString(),
             Name = string.IsNullOrWhiteSpace(_name.Text) ? host + ":" + port : _name.Text.Trim(),
-            Type = (ProxyType)_type.SelectedIndex,
+            Type = (ProxyType)_type.Index,
             Host = host,
             Port = port,
             User = _user.Text,
             Pass = _pass.Text
         };
         DialogResult = DialogResult.OK;
-        Close();
     }
 
     // host:port | host:port:user:pass | user:pass@host:port, со схемой socks5:// http:// https:// или без
