@@ -9,7 +9,7 @@
     <AssemblyName>MyProxy</AssemblyName>
     <RootNamespace>MyProxy</RootNamespace>
     <ApplicationManifest>app.manifest</ApplicationManifest>
-    <ApplicationIcon>app.ico</ApplicationIcon>
+    <ApplicationIcon Condition="Exists('app.ico')">app.ico</ApplicationIcon>
   </PropertyGroup>
 
   <ItemGroup>
