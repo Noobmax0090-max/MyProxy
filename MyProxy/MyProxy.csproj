@@ -9,6 +9,7 @@
     <AssemblyName>MyProxy</AssemblyName>
     <RootNamespace>MyProxy</RootNamespace>
     <ApplicationManifest>app.manifest</ApplicationManifest>
+    <ApplicationIcon>app.ico</ApplicationIcon>
   </PropertyGroup>
 
   <ItemGroup>
