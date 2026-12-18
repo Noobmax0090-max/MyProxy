@@ -26,6 +26,11 @@ public class AppData
 {
     public List<ProxyItem> Proxies { get; set; } = new List<ProxyItem>();
     public string SelectedId { get; set; }
+
+    // 0..4 = готовые пресеты, -1 = свои цвета
+    public int ThemeIndex { get; set; } = 0;
+    public int CustomA { get; set; } = 0;
+    public int CustomB { get; set; } = 0;
 }
 
 public static class Store
