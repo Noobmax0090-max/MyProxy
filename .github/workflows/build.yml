@@ -1,0 +1,41 @@
+name: Build Windows
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+jobs:
+  build:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 8.0.x
+
+      - name: Download sing-box and wintun
+        shell: pwsh
+        run: |
+          $v = "1.10.7"
+          Invoke-WebRequest "https://github.com/SagerNet/sing-box/releases/download/v$v/sing-box-$v-windows-amd64.zip" -OutFile sb.zip
+          Expand-Archive sb.zip -DestinationPath sb
+          Invoke-WebRequest "https://www.wintun.net/builds/wintun-0.14.1.zip" -OutFile wt.zip
+          Expand-Archive wt.zip -DestinationPath wt
+
+      - name: Publish
+        run: dotnet publish MyProxy/MyProxy.csproj -c Release -r win-x64 --self-contained true -p:PublishSingleFile=true -p:EnableCompressionInSingleFile=true -p:DebugType=none -o out
+
+      - name: Add sing-box and wintun
+        shell: pwsh
+        run: |
+          Get-ChildItem sb -Recurse -Filter sing-box.exe | Select-Object -First 1 | Copy-Item -Destination out
+          Get-ChildItem wt -Recurse -Filter wintun.dll | Where-Object { $_.FullName -match 'amd64' } | Select-Object -First 1 | Copy-Item -Destination out
+          if (!(Test-Path out/sing-box.exe)) { throw "sing-box.exe not found" }
+          if (!(Test-Path out/wintun.dll)) { throw "wintun.dll not found" }
+          Get-ChildItem out
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: MyProxy-windows
+          path: out/
