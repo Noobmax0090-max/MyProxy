@@ -31,6 +31,8 @@ public class AppData
     public int ThemeIndex { get; set; } = 0;
     public int CustomA { get; set; } = 0;
     public int CustomB { get; set; } = 0;
+
+    public string Language { get; set; }
 }
 
 public static class Store
