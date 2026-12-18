@@ -50,7 +50,8 @@ public class Tunnel
 
     private void OnLine(string s)
     {
-        if (string.IsNullOrWhiteSpace(s)) return;
+        if (string.IsNullOrWhiteSpace(s)) return;\
+          s = System.Text.RegularExpressions.Regex.Replace(s, "\u001b\\[[0-9;]*m", "");
         lock (_lock)
         {
             _lines.Add(s);
@@ -172,7 +173,7 @@ public class Tunnel
 
         var cfg = new Dictionary<string, object>
         {
-            ["log"] = new { level = "warn", timestamp = true, disable_color = true },
+          ["log"] = new { level = "warn", timestamp = true },,
             ["dns"] = new
             {
                 servers = new object[]
