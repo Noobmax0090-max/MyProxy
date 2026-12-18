@@ -50,7 +50,7 @@ public static class Theme
     public static readonly Font Semi = new Font("Segoe UI Semibold", 11.5f);
     public static readonly Font Btn = new Font("Segoe UI Semibold", 10f);
     public static readonly Font Big = new Font("Segoe UI Semibold", 20f);
-    public static readonly Font Logo = new Font("Segoe UI", 22f, FontStyle.Bold);
+    public static readonly Font Link = new Font("Segoe UI Semibold", 11f, FontStyle.Underline);
 }
 
 public static class Gfx
@@ -412,7 +412,7 @@ public class SwatchButton : FlatControl
         using (var path = Gfx.Round(bar, 8))
         using (var br = new LinearGradientBrush(bar, Preset.A, Preset.B, 0f))
             g.FillPath(br, path);
-        Gfx.Str(g, Preset.Name, Theme.Small, Theme.Text, new RectangleF(14f, 52f, Width - 28f, 24f), StringAlignment.Near);
+        Gfx.Str(g, Lang.PresetName(Preset.Name), Theme.Small, Theme.Text, new RectangleF(14f, 52f, Width - 28f, 24f), StringAlignment.Near);
     }
 }
 
@@ -505,11 +505,11 @@ public class ProxyCard : FlatControl
         Gfx.Str(g, Gfx.Describe(Item), Theme.Small, Theme.Muted, new RectangleF(16f, 40f, Width - 32f, 20f), StringAlignment.Near);
         Gfx.DrawToggle(g, ToggleRect, Active);
 
-        Gfx.Str(g, "Изменить", Theme.Small, _hot == 2 ? Theme.Text : Theme.Muted, EditRect, StringAlignment.Near);
-        Gfx.Str(g, "Удалить", Theme.Small, _hot == 3 ? Color.FromArgb(255, 120, 130) : Theme.Muted, DelRect, StringAlignment.Near);
+        Gfx.Str(g, Lang.T("Изменить", "Edit"), Theme.Small, _hot == 2 ? Theme.Text : Theme.Muted, EditRect, StringAlignment.Near);
+        Gfx.Str(g, Lang.T("Удалить", "Delete"), Theme.Small, _hot == 3 ? Color.FromArgb(255, 120, 130) : Theme.Muted, DelRect, StringAlignment.Near);
 
         if (Active)
-            Gfx.Str(g, "● подключено", Theme.Small, Theme.A,
+            Gfx.Str(g, Lang.T("● подключено", "● connected"), Theme.Small, Theme.A,
                 new RectangleF(Width - 16f - 120f, Height - 34f, 120f, 22f), StringAlignment.Far);
     }
 }
