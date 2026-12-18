@@ -14,7 +14,8 @@ static class Program
 
         Application.EnableVisualStyles();
         Application.SetCompatibleTextRenderingDefault(false);
-        Application.SetHighDpiMode(HighDpiMode.SystemAware);
+        // интерфейс нарисован в точных пикселях, поэтому масштабированием занимается сама Windows
+        Application.SetHighDpiMode(HighDpiMode.DpiUnaware);
         Application.Run(new MainForm());
     }
 }
