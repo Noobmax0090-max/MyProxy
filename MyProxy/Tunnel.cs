@@ -48,10 +48,35 @@ public class Tunnel
         }
     }
 
+    // убирает цветовые коды терминала (ESC [ ... буква)
+    private static string StripAnsi(string s)
+    {
+        var sb = new StringBuilder();
+        for (int i = 0; i < s.Length; i++)
+        {
+            if (s[i] == (char)27)
+            {
+                i++;
+                if (i < s.Length && s[i] == '[')
+                {
+                    i++;
+                    while (i < s.Length && !char.IsLetter(s[i])) i++;
+                }
+                else
+                {
+                    i--;
+                }
+                continue;
+            }
+            sb.Append(s[i]);
+        }
+        return sb.ToString();
+    }
+
     private void OnLine(string s)
     {
-        if (string.IsNullOrWhiteSpace(s)) return;\
-          s = System.Text.RegularExpressions.Regex.Replace(s, "\u001b\\[[0-9;]*m", "");
+        if (string.IsNullOrWhiteSpace(s)) return;
+        s = StripAnsi(s);
         lock (_lock)
         {
             _lines.Add(s);
@@ -173,7 +198,7 @@ public class Tunnel
 
         var cfg = new Dictionary<string, object>
         {
-          ["log"] = new { level = "warn", timestamp = true },,
+            ["log"] = new { level = "warn", timestamp = true },
             ["dns"] = new
             {
                 servers = new object[]
