@@ -9,7 +9,6 @@
     <AssemblyName>MyProxy</AssemblyName>
     <RootNamespace>MyProxy</RootNamespace>
     <ApplicationManifest>app.manifest</ApplicationManifest>
-    <InvariantGlobalization>true</InvariantGlobalization>
   </PropertyGroup>
 
 </Project>
