@@ -19,6 +19,7 @@ public class MainForm : Form
 
     private NotifyIcon _tray;
     private Icon _iconOn, _iconOff;
+    private Bitmap _menuImg;
     private string _activeId;
     private bool _busy, _exit, _hintShown;
     private WheelFilter _wheel;
@@ -29,7 +30,11 @@ public class MainForm : Form
     private RoundedBox _searchBox;
     private TextBox _search;
     private GradientButton _btnAdd;
-    private NavButton _navProxies, _navLog, _navTheme;
+    private NavButton _navProxies, _navLog, _navTheme, _navSettings;
+    private Label _lblMain, _lblOther;
+    private BufferedPanel _donate;
+    private GradientButton _donateQr;
+    private bool _linkHover;
     private Panel[] _pages;
 
     // страница «Прокси»
@@ -41,15 +46,25 @@ public class MainForm : Form
     // страница «Лог»
     private BufferedPanel _pgLog;
     private TextBox _logBox;
+    private Label _lblLogTitle, _lblLogSub;
     private System.Windows.Forms.Timer _logTimer;
 
     // страница «Тема»
     private BufferedPanel _pgTheme;
+    private Label _lblThemeTitle, _lblThemeSub;
+    private GradientButton _btnColor1, _btnColor2;
+
+    // страница «Настройки»
+    private BufferedPanel _pgSettings;
+    private Label _lblSetTitle, _lblSetSub, _lblLang;
+    private SegmentControl _langSeg;
 
     private bool IsOn { get { return _tun.Running && _activeId != null; } }
 
     public MainForm()
     {
+        Lang.Code = _data.Language == "en" ? "en" : "ru";
+
         if (_data.ThemeIndex < 0 && _data.CustomA != 0)
         {
             Theme.A = Color.FromArgb(_data.CustomA);
@@ -85,8 +100,7 @@ public class MainForm : Form
         Tunnel.KillStale();
 
         ShowPage(0);
-        RebuildCards();
-        UpdateUi();
+        ApplyLanguage();   // расставляет все тексты, перестраивает карточки и обновляет интерфейс
     }
 
     protected override void OnHandleCreated(EventArgs e)
@@ -95,42 +109,81 @@ public class MainForm : Form
         Gfx.RoundWindow(Handle);
     }
 
+    // ---------- язык ----------
+
+    private void ApplyLanguage()
+    {
+        _navProxies.Text = Lang.T("Прокси", "Proxies");
+        _navLog.Text = Lang.T("Лог", "Log");
+        _navTheme.Text = Lang.T("Тема", "Theme");
+        _navSettings.Text = Lang.T("Настройки", "Settings");
+        _lblMain.Text = Lang.T("ГЛАВНОЕ", "MAIN");
+        _lblOther.Text = Lang.T("ДРУГОЕ", "OTHER");
+
+        _search.PlaceholderText = Lang.T("Поиск прокси…", "Search proxies…");
+        _btnAdd.Text = Lang.T("+  Добавить", "+  Add");
+
+        _lblLogTitle.Text = Lang.T("Лог", "Log");
+        _lblLogSub.Text = Lang.T("Здесь видно, что пишет sing-box. Если подключение не работает, смотри сюда.",
+                                 "This is what sing-box prints. If the connection fails, look here.");
+
+        _lblThemeTitle.Text = Lang.T("Тема", "Theme");
+        _lblThemeSub.Text = Lang.T("Градиент акцента. Применяется сразу и запоминается.",
+                                   "Accent gradient. Applied instantly and remembered.");
+        _btnColor1.Text = Lang.T("Первый цвет", "First color");
+        _btnColor2.Text = Lang.T("Второй цвет", "Second color");
+
+        _lblSetTitle.Text = Lang.T("Настройки", "Settings");
+        _lblSetSub.Text = Lang.T("Язык интерфейса.", "Interface language.");
+        _lblLang.Text = Lang.T("Язык", "Language");
+
+        _donateQr.Text = Lang.T("QR-код Telegram", "Telegram QR");
+
+        _donate.Invalidate();
+        foreach (var sw in _swatches) sw.Invalidate();
+        RefreshLog();
+        RebuildCards();
+        UpdateUi();
+        Invalidate(true);
+    }
+
+    private void OnLangChanged()
+    {
+        Lang.Code = _langSeg.Index == 1 ? "en" : "ru";
+        _data.Language = Lang.Code;
+        Store.Save(_data);
+        ApplyLanguage();
+    }
+
+    private void ShowQr()
+    {
+        using (var dlg = new QrDialog())
+            dlg.ShowDialog(this);
+    }
+
     // ---------- иконки ----------
+
+    private static Color Dim(Color c)
+    {
+        return Gfx.Mix(c, Color.FromArgb(78, 78, 92), 0.65f);
+    }
 
     private void BuildIcons()
     {
-        _iconOn = MakeIcon(true);
-        _iconOff = MakeIcon(false);
+        var oldOn = _iconOn;
+        var oldOff = _iconOff;
+        _iconOn = Logo.MakeIcon(Theme.A, Theme.B);
+        _iconOff = Logo.MakeIcon(Dim(Theme.A), Dim(Theme.B));
+        ApplyIcons();
+        if (oldOn != null) oldOn.Dispose();
+        if (oldOff != null) oldOff.Dispose();
     }
 
-    private static Icon MakeIcon(bool on)
+    private void ApplyIcons()
     {
-        using (var bmp = new Bitmap(32, 32))
-        {
-            using (var g = Graphics.FromImage(bmp))
-            {
-                g.SmoothingMode = SmoothingMode.AntiAlias;
-                g.Clear(Color.Transparent);
-                var r = new RectangleF(1f, 1f, 30f, 30f);
-                using (var path = Gfx.Round(r, 9))
-                {
-                    if (on)
-                    {
-                        using (var br = new LinearGradientBrush(r, Theme.A, Theme.B, 45f)) g.FillPath(br, path);
-                    }
-                    else
-                    {
-                        using (var br = new SolidBrush(Color.FromArgb(90, 90, 105))) g.FillPath(br, path);
-                    }
-                }
-                g.TextRenderingHint = System.Drawing.Text.TextRenderingHint.AntiAliasGridFit;
-                using (var f = new Font("Segoe UI", 13f, FontStyle.Bold))
-                using (var tb = new SolidBrush(Color.FromArgb(14, 14, 18)))
-                using (var fmt = new StringFormat { Alignment = StringAlignment.Center })
-                    g.DrawString("P", f, tb, new RectangleF(0, 3, 32, 28), fmt);
-            }
-            return Icon.FromHandle(bmp.GetHicon());
-        }
+        var ic = IsOn ? _iconOn : _iconOff;
+        Icon = ic;
+        if (_tray != null) _tray.Icon = ic;
     }
 
     // ---------- каркас ----------
@@ -143,19 +196,60 @@ public class MainForm : Form
         logo.Paint += PaintLogo;
         logo.MouseDown += (s, e) => { if (e.Button == MouseButtons.Left) Gfx.Drag(Handle); };
 
-        _navProxies = new NavButton { Text = "Прокси", Left = 12, Top = 122, Width = 196, Height = 40, BackColor = Theme.Panel };
-        _navLog = new NavButton { Text = "Лог", Left = 12, Top = 168, Width = 196, Height = 40, BackColor = Theme.Panel };
-        _navTheme = new NavButton { Text = "Тема", Left = 12, Top = 264, Width = 196, Height = 40, BackColor = Theme.Panel };
+        _navProxies = new NavButton { Left = 12, Top = 122, Width = 196, Height = 40, BackColor = Theme.Panel };
+        _navLog = new NavButton { Left = 12, Top = 168, Width = 196, Height = 40, BackColor = Theme.Panel };
+        _navTheme = new NavButton { Left = 12, Top = 264, Width = 196, Height = 40, BackColor = Theme.Panel };
+        _navSettings = new NavButton { Left = 12, Top = 310, Width = 196, Height = 40, BackColor = Theme.Panel };
         _navProxies.Click += (s, e) => ShowPage(0);
         _navLog.Click += (s, e) => ShowPage(1);
         _navTheme.Click += (s, e) => ShowPage(2);
+        _navSettings.Click += (s, e) => ShowPage(3);
+
+        _lblMain = SideLabel(100);
+        _lblOther = SideLabel(242);
+
+        // карточка с ссылкой и QR
+        _donate = new BufferedPanel { Dock = DockStyle.Bottom, Height = 150, BackColor = Theme.Panel };
+        _donate.Paint += PaintDonate;
+        _donate.MouseMove += (s, e) =>
+        {
+            bool h = LinkRect.Contains(e.Location);
+            if (h != _linkHover)
+            {
+                _linkHover = h;
+                _donate.Cursor = h ? Cursors.Hand : Cursors.Default;
+                _donate.Invalidate();
+            }
+        };
+        _donate.MouseLeave += (s, e) =>
+        {
+            if (_linkHover)
+            {
+                _linkHover = false;
+                _donate.Cursor = Cursors.Default;
+                _donate.Invalidate();
+            }
+        };
+        _donate.MouseClick += (s, e) =>
+        {
+            if (e.Button == MouseButtons.Left && LinkRect.Contains(e.Location)) Donate.Open();
+        };
+
+        _donateQr = new GradientButton
+        {
+            Left = 24, Top = 92, Width = 172, Height = 34, BackColor = Theme.Card, Secondary = true
+        };
+        _donateQr.Click += (s, e) => ShowQr();
+        _donate.Controls.Add(_donateQr);
 
         _sidebar.Controls.Add(logo);
-        _sidebar.Controls.Add(SideLabel("ГЛАВНОЕ", 100));
+        _sidebar.Controls.Add(_lblMain);
         _sidebar.Controls.Add(_navProxies);
         _sidebar.Controls.Add(_navLog);
-        _sidebar.Controls.Add(SideLabel("ДРУГОЕ", 242));
+        _sidebar.Controls.Add(_lblOther);
         _sidebar.Controls.Add(_navTheme);
+        _sidebar.Controls.Add(_navSettings);
+        _sidebar.Controls.Add(_donate);   // Bottom выше строки версии
         _sidebar.Controls.Add(new Label
         {
             Text = "sing-box 1.10.7", Dock = DockStyle.Bottom, Height = 36,
@@ -164,11 +258,11 @@ public class MainForm : Form
         });
     }
 
-    private static Label SideLabel(string text, int top)
+    private static Label SideLabel(int top)
     {
         return new Label
         {
-            Text = text, AutoSize = false, Left = 24, Top = top, Width = 170, Height = 18,
+            Text = "", AutoSize = false, Left = 24, Top = top, Width = 170, Height = 18,
             Font = Theme.Tiny, ForeColor = Theme.Muted, BackColor = Theme.Panel
         };
     }
@@ -178,10 +272,47 @@ public class MainForm : Form
         var g = e.Graphics;
         Gfx.Smooth(g);
         g.Clear(Theme.Panel);
-        using (var br = new LinearGradientBrush(new RectangleF(20, 16, 70, 40), Theme.A, Theme.B, 0f))
-            g.DrawString("MP", Theme.Logo, br, 20f, 16f);
+        Logo.Draw(g, new RectangleF(20f, 20f, 44f, 44f), Theme.A, Theme.B);
+        using (var br = new LinearGradientBrush(new RectangleF(74f, 20f, 130f, 26f), Theme.A, Theme.B, 0f))
+            g.DrawString("My Proxy", Theme.Semi, br, 72f, 22f);
         using (var mb = new SolidBrush(Theme.Muted))
-            g.DrawString("proxy client", Theme.Tiny, mb, 24f, 58f);
+            g.DrawString("proxy client", Theme.Tiny, mb, 74f, 46f);
+    }
+
+    private RectangleF LinkRect
+    {
+        get { return new RectangleF(24f, 56f, _donate.Width - 48f, 26f); }
+    }
+
+    private void PaintDonate(object s, PaintEventArgs e)
+    {
+        var g = e.Graphics;
+        Gfx.Smooth(g);
+        g.Clear(Theme.Panel);
+        if (_donate.Width < 60 || _donate.Height < 100) return;
+
+        var r = new RectangleF(12f, 6f, _donate.Width - 25f, _donate.Height - 14f);
+        using (var path = Gfx.Round(r, 12))
+        {
+            using (var b = new SolidBrush(Theme.Card)) g.FillPath(b, path);
+            using (var gb = new LinearGradientBrush(r, Theme.A, Theme.B, 0f))
+            using (var pen = new Pen(gb, 1.5f)) g.DrawPath(pen, path);
+        }
+
+        string caption = Lang.T("Буду рад вашему поощрению в Telegram", "Your support on Telegram is appreciated");
+        using (var mb = new SolidBrush(Theme.Muted))
+            g.DrawString(caption, Theme.Small, mb, new RectangleF(24f, 14f, _donate.Width - 48f, 40f));
+
+        var lr = LinkRect;
+        if (_linkHover)
+        {
+            Gfx.Str(g, Donate.Short, Theme.Link, Gfx.Mix(Theme.A, Color.White, 0.55f), lr, StringAlignment.Near);
+        }
+        else
+        {
+            using (var lb = new LinearGradientBrush(lr, Theme.A, Theme.B, 0f))
+                Gfx.Str(g, Donate.Short, Theme.Link, lb, lr, StringAlignment.Near);
+        }
     }
 
     private void BuildContent()
@@ -191,7 +322,8 @@ public class MainForm : Form
         BuildProxiesPage();
         BuildLogPage();
         BuildThemePage();
-        _pages = new Panel[] { _pgProxies, _pgLog, _pgTheme };
+        BuildSettingsPage();
+        _pages = new Panel[] { _pgProxies, _pgLog, _pgTheme, _pgSettings };
 
         // верхняя панель
         _top = new BufferedPanel { Dock = DockStyle.Top, Height = 68, BackColor = Theme.Bg };
@@ -201,7 +333,7 @@ public class MainForm : Form
         _search = new TextBox
         {
             BorderStyle = BorderStyle.None, BackColor = Theme.Card, ForeColor = Theme.Text,
-            Font = Theme.Regular, Left = 14, Width = 312, PlaceholderText = "Поиск прокси…"
+            Font = Theme.Regular, Left = 14, Width = 312
         };
         _search.Top = (_searchBox.Height - _search.PreferredHeight) / 2;
         _search.Enter += (s, e) => { _searchBox.Highlight = true; _searchBox.Invalidate(); };
@@ -231,6 +363,7 @@ public class MainForm : Form
         _content.Controls.Add(_pgProxies);
         _content.Controls.Add(_pgLog);
         _content.Controls.Add(_pgTheme);
+        _content.Controls.Add(_pgSettings);
         _content.Controls.Add(_top);   // Top последним
     }
 
@@ -240,6 +373,7 @@ public class MainForm : Form
         _navProxies.Active = i == 0;
         _navLog.Active = i == 1;
         _navTheme.Active = i == 2;
+        _navSettings.Active = i == 3;
         _searchBox.Visible = i == 0;
         _btnAdd.Visible = i == 0;
         if (i == 1) RefreshLog();
@@ -308,7 +442,9 @@ public class MainForm : Form
             }
         }
 
-        string title = _busy ? "Подключение…" : on ? "Подключено" : "Отключено";
+        string title = _busy ? Lang.T("Подключение…", "Connecting…")
+                     : on ? Lang.T("Подключено", "Connected")
+                     : Lang.T("Отключено", "Disconnected");
         Brush tb;
         if (on) tb = new LinearGradientBrush(new RectangleF(26, 20, 260, 36), Theme.A, Theme.B, 0f);
         else tb = new SolidBrush(_busy ? Theme.Text : Theme.Muted);
@@ -316,8 +452,8 @@ public class MainForm : Form
 
         string sub;
         if (on && active != null) sub = active.Name + "   ·   " + Gfx.Describe(active);
-        else if (sel != null) sub = "Выбрано: " + sel.Name;
-        else sub = "Добавь прокси и выбери его в списке ниже";
+        else if (sel != null) sub = Lang.T("Выбрано: ", "Selected: ") + sel.Name;
+        else sub = Lang.T("Добавь прокси и выбери его в списке ниже", "Add a proxy and select it in the list below");
         Gfx.Str(g, sub, Theme.Regular, Theme.Muted,
             new RectangleF(26f, 62f, Math.Max(10f, _hero.Width - 26f - 220f), 26f), StringAlignment.Near);
     }
@@ -352,8 +488,9 @@ public class MainForm : Form
 
         _empty.Visible = _cards.Count == 0;
         _empty.Text = _data.Proxies.Count == 0
-            ? "Пока пусто. Нажми «Добавить» и вставь строку от продавца."
-            : "Ничего не найдено.";
+            ? Lang.T("Пока пусто. Нажми «Добавить» и вставь строку от продавца.",
+                     "Nothing here yet. Click “Add” and paste the line from your proxy seller.")
+            : Lang.T("Ничего не найдено.", "Nothing found.");
         LayoutCards();
         UpdateCards();
     }
@@ -437,21 +574,20 @@ public class MainForm : Form
         _logBox.HandleCreated += (s, e) => Gfx.DarkScroll(_logBox.Handle);
         box.Controls.Add(_logBox);
 
-        var sub = new Label
+        _lblLogSub = new Label
         {
-            Text = "Здесь видно, что пишет sing-box. Если подключение не работает, смотри сюда.",
             Dock = DockStyle.Top, Height = 28, ForeColor = Theme.Muted, BackColor = Theme.Bg,
             TextAlign = ContentAlignment.MiddleLeft
         };
-        var title = new Label
+        _lblLogTitle = new Label
         {
-            Text = "Лог", Dock = DockStyle.Top, Height = 38, Font = Theme.Semi,
+            Dock = DockStyle.Top, Height = 38, Font = Theme.Semi,
             ForeColor = Theme.Text, BackColor = Theme.Bg, TextAlign = ContentAlignment.MiddleLeft
         };
 
         _pgLog.Controls.Add(box);
-        _pgLog.Controls.Add(sub);
-        _pgLog.Controls.Add(title);
+        _pgLog.Controls.Add(_lblLogSub);
+        _pgLog.Controls.Add(_lblLogTitle);
 
         _logTimer = new System.Windows.Forms.Timer { Interval = 1000 };
         _logTimer.Tick += (s, e) => RefreshLog();
@@ -461,12 +597,12 @@ public class MainForm : Form
     {
         try
         {
-            if (!File.Exists(Tunnel.LogFile)) return "Лога пока нет.";
+            if (!File.Exists(Tunnel.LogFile)) return Lang.T("Лога пока нет.", "No log yet.");
             using (var fs = new FileStream(Tunnel.LogFile, FileMode.Open, FileAccess.Read, FileShare.ReadWrite))
             using (var sr = new StreamReader(fs))
             {
                 var t = sr.ReadToEnd();
-                return t.Length == 0 ? "Лог пуст (ошибок не было)." : t;
+                return t.Length == 0 ? Lang.T("Лог пуст (ошибок не было).", "Log is empty (no errors).") : t;
             }
         }
         catch (Exception ex)
@@ -504,28 +640,27 @@ public class MainForm : Form
             holder.Controls.Add(sw);
         }
 
-        var b1 = new GradientButton { Text = "Первый цвет", Left = 0, Top = 240, Width = 170, Height = 40, BackColor = Theme.Bg, Secondary = true };
-        var b2 = new GradientButton { Text = "Второй цвет", Left = 186, Top = 240, Width = 170, Height = 40, BackColor = Theme.Bg, Secondary = true };
-        b1.Click += (s, e) => PickColor(true);
-        b2.Click += (s, e) => PickColor(false);
-        holder.Controls.Add(b1);
-        holder.Controls.Add(b2);
+        _btnColor1 = new GradientButton { Left = 0, Top = 240, Width = 170, Height = 40, BackColor = Theme.Bg, Secondary = true };
+        _btnColor2 = new GradientButton { Left = 186, Top = 240, Width = 170, Height = 40, BackColor = Theme.Bg, Secondary = true };
+        _btnColor1.Click += (s, e) => PickColor(true);
+        _btnColor2.Click += (s, e) => PickColor(false);
+        holder.Controls.Add(_btnColor1);
+        holder.Controls.Add(_btnColor2);
 
-        var sub = new Label
+        _lblThemeSub = new Label
         {
-            Text = "Градиент акцента. Применяется сразу и запоминается.",
             Dock = DockStyle.Top, Height = 28, ForeColor = Theme.Muted, BackColor = Theme.Bg,
             TextAlign = ContentAlignment.MiddleLeft
         };
-        var title = new Label
+        _lblThemeTitle = new Label
         {
-            Text = "Тема", Dock = DockStyle.Top, Height = 38, Font = Theme.Semi,
+            Dock = DockStyle.Top, Height = 38, Font = Theme.Semi,
             ForeColor = Theme.Text, BackColor = Theme.Bg, TextAlign = ContentAlignment.MiddleLeft
         };
 
         _pgTheme.Controls.Add(holder);
-        _pgTheme.Controls.Add(sub);
-        _pgTheme.Controls.Add(title);
+        _pgTheme.Controls.Add(_lblThemeSub);
+        _pgTheme.Controls.Add(_lblThemeTitle);
     }
 
     private void ApplyPreset(int i)
@@ -552,10 +687,47 @@ public class MainForm : Form
 
     private void RefreshTheme()
     {
-        BuildIcons();
+        BuildIcons();   // перекрашивает глобус в значке окна, панели задач и трее
         for (int i = 0; i < _swatches.Count; i++) _swatches[i].Selected = (i == _data.ThemeIndex);
         Invalidate(true);
         UpdateUi();
+    }
+
+    // ---------- страница «Настройки» ----------
+
+    private void BuildSettingsPage()
+    {
+        _pgSettings = new BufferedPanel { Dock = DockStyle.Fill, BackColor = Theme.Bg, Padding = new Padding(24, 0, 24, 16) };
+
+        var holder = new Panel { Dock = DockStyle.Fill, BackColor = Theme.Bg };
+        _lblLang = new Label
+        {
+            AutoSize = false, Left = 0, Top = 8, Width = 300, Height = 20,
+            ForeColor = Theme.Muted, Font = Theme.Small, BackColor = Theme.Bg
+        };
+        _langSeg = new SegmentControl(new string[] { "Русский", "English" })
+        {
+            Left = 0, Top = 32, Width = 300, Height = 40, BackColor = Theme.Bg,
+            Index = Lang.Code == "en" ? 1 : 0
+        };
+        _langSeg.Changed += OnLangChanged;
+        holder.Controls.Add(_lblLang);
+        holder.Controls.Add(_langSeg);
+
+        _lblSetSub = new Label
+        {
+            Dock = DockStyle.Top, Height = 28, ForeColor = Theme.Muted, BackColor = Theme.Bg,
+            TextAlign = ContentAlignment.MiddleLeft
+        };
+        _lblSetTitle = new Label
+        {
+            Dock = DockStyle.Top, Height = 38, Font = Theme.Semi,
+            ForeColor = Theme.Text, BackColor = Theme.Bg, TextAlign = ContentAlignment.MiddleLeft
+        };
+
+        _pgSettings.Controls.Add(holder);
+        _pgSettings.Controls.Add(_lblSetSub);
+        _pgSettings.Controls.Add(_lblSetTitle);
     }
 
     // ---------- трей ----------
@@ -569,7 +741,7 @@ public class MainForm : Form
 
         _tray = new NotifyIcon
         {
-            Icon = _iconOff,
+            Icon = IsOn ? _iconOn : _iconOff,
             Text = "My Proxy",
             Visible = true,
             ContextMenuStrip = _menu
@@ -580,10 +752,21 @@ public class MainForm : Form
     private void RebuildMenu()
     {
         _menu.Items.Clear();
+        if (_menuImg != null) _menuImg.Dispose();
         bool on = IsOn;
+        _menuImg = on ? Logo.Render(16, Theme.A, Theme.B) : Logo.Render(16, Dim(Theme.A), Dim(Theme.B));
         var active = _data.Proxies.FirstOrDefault(p => p.Id == _activeId);
 
-        _menu.Items.Add(new ToolStripMenuItem(on && active != null ? "Включён: " + active.Name : "Отключено") { Enabled = false });
+        var head = new ToolStripMenuItem("My Proxy")
+        {
+            Image = _menuImg, Font = Theme.Btn, ForeColor = Theme.Text
+        };
+        head.Click += (s, e) => ShowMain();
+        _menu.Items.Add(head);
+
+        _menu.Items.Add(new ToolStripMenuItem(on && active != null
+            ? Lang.T("Включён: ", "Enabled: ") + active.Name
+            : Lang.T("Отключено", "Disconnected")) { Enabled = false });
         _menu.Items.Add(new ToolStripSeparator());
 
         foreach (var p in _data.Proxies)
@@ -595,15 +778,15 @@ public class MainForm : Form
         }
         if (_data.Proxies.Count > 0) _menu.Items.Add(new ToolStripSeparator());
 
-        var off = new ToolStripMenuItem("Отключить") { Enabled = on, ForeColor = Theme.Text };
+        var off = new ToolStripMenuItem(Lang.T("Отключить", "Disconnect")) { Enabled = on, ForeColor = Theme.Text };
         off.Click += async (s, e) => await DisconnectAsync();
         _menu.Items.Add(off);
 
-        var open = new ToolStripMenuItem("Открыть окно") { ForeColor = Theme.Text };
+        var open = new ToolStripMenuItem(Lang.T("Открыть окно", "Open window")) { ForeColor = Theme.Text };
         open.Click += (s, e) => ShowMain();
         _menu.Items.Add(open);
 
-        var exit = new ToolStripMenuItem("Выход") { ForeColor = Theme.Text };
+        var exit = new ToolStripMenuItem(Lang.T("Выход", "Exit")) { ForeColor = Theme.Text };
         exit.Click += (s, e) => { _exit = true; Close(); };
         _menu.Items.Add(exit);
     }
@@ -624,12 +807,16 @@ public class MainForm : Form
         bool on = IsOn;
         var active = _data.Proxies.FirstOrDefault(p => p.Id == _activeId);
 
-        _heroBtn.Text = _busy ? "Подождите…" : on ? "Отключить" : "Подключить";
+        _heroBtn.Text = _busy ? Lang.T("Подождите…", "Please wait…")
+                      : on ? Lang.T("Отключить", "Disconnect")
+                      : Lang.T("Подключить", "Connect");
         _heroBtn.Enabled = !_busy && (on || _data.Proxies.Count > 0);
         _hero.Invalidate();
 
-        _tray.Icon = on ? _iconOn : _iconOff;
-        _tray.Text = Trunc(on && active != null ? "My Proxy: " + active.Name : "My Proxy: отключено", 60);
+        ApplyIcons();
+        _tray.Text = Trunc(on && active != null
+            ? "My Proxy: " + active.Name
+            : "My Proxy: " + Lang.T("отключено", "disconnected"), 60);
 
         UpdateCards();
     }
@@ -642,7 +829,8 @@ public class MainForm : Form
             _activeId = null;
             UpdateUi();
             _tray.ShowBalloonTip(4000, "My Proxy",
-                "Туннель неожиданно остановился. Смотри раздел «Лог».", ToolTipIcon.Warning);
+                Lang.T("Туннель неожиданно остановился. Смотри раздел «Лог».",
+                       "The tunnel stopped unexpectedly. Check the “Log” page."), ToolTipIcon.Warning);
         }));
     }
 
@@ -691,7 +879,7 @@ public class MainForm : Form
         var p = _data.Proxies.FirstOrDefault(x => x.Id == _data.SelectedId) ?? _data.Proxies.FirstOrDefault();
         if (p == null)
         {
-            MessageBox.Show("Сначала добавь прокси.");
+            MessageBox.Show(Lang.T("Сначала добавь прокси.", "Add a proxy first."));
             return;
         }
         Connect(p);
@@ -732,7 +920,7 @@ public class MainForm : Form
 
     private async void DeleteProxy(ProxyItem p)
     {
-        if (MessageBox.Show("Удалить «" + p.Name + "»?", "My Proxy",
+        if (MessageBox.Show(Lang.T("Удалить «" + p.Name + "»?", "Delete “" + p.Name + "”?"), "My Proxy",
                 MessageBoxButtons.YesNo, MessageBoxIcon.Question) != DialogResult.Yes) return;
         if (_tun.Running && _activeId == p.Id) await DisconnectAsync();
         _data.Proxies.RemoveAll(x => x.Id == p.Id);
@@ -754,7 +942,8 @@ public class MainForm : Form
             {
                 _hintShown = true;
                 _tray.ShowBalloonTip(2500, "My Proxy",
-                    "Работаю в трее. Правый клик по значку — меню.", ToolTipIcon.Info);
+                    Lang.T("Работаю в трее. Правый клик по значку — меню.",
+                           "Running in the tray. Right-click the icon for the menu."), ToolTipIcon.Info);
             }
         }
         base.OnFormClosing(e);
