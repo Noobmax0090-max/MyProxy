@@ -24,7 +24,7 @@ public class ProxyDialog : Form
     public ProxyDialog(ProxyItem initial)
     {
         _initial = initial;
-        Text = initial == null ? "Новый прокси" : "Редактировать прокси";
+        Text = initial == null ? Lang.T("Новый прокси", "New proxy") : Lang.T("Редактировать прокси", "Edit proxy");
         FormBorderStyle = FormBorderStyle.None;
         StartPosition = FormStartPosition.CenterParent;
         ShowInTaskbar = false;
@@ -46,14 +46,16 @@ public class ProxyDialog : Form
         Controls.Add(title);
 
         _y = 60;
-        _quick = AddField("Быстрый ввод: ip:port:логин:пароль или socks5://user:pass@host:port", 24, 412, "", false);
+        _quick = AddField(Lang.T("Быстрый ввод: ip:port:логин:пароль или socks5://user:pass@host:port",
+                                 "Quick input: ip:port:login:pass or socks5://user:pass@host:port"),
+                          24, 412, "", false);
         _y += 66;
-        _name = AddField("Название", 24, 412, initial != null ? initial.Name : "", false);
+        _name = AddField(Lang.T("Название", "Name"), 24, 412, initial != null ? initial.Name : "", false);
         _y += 66;
 
         Controls.Add(new Label
         {
-            Text = "Тип", AutoSize = false, Left = 24, Top = _y, Width = 412, Height = 18,
+            Text = Lang.T("Тип", "Type"), AutoSize = false, Left = 24, Top = _y, Width = 412, Height = 18,
             ForeColor = Theme.Muted, Font = Theme.Small, BackColor = Theme.Panel
         });
         _type = new SegmentControl(new string[] { "SOCKS5", "HTTP", "HTTPS" })
@@ -64,16 +66,16 @@ public class ProxyDialog : Form
         Controls.Add(_type);
         _y += 66;
 
-        _host = AddField("Хост / IP", 24, 290, initial != null ? initial.Host : "", false);
-        _port = AddField("Порт", 324, 112, initial != null ? initial.Port.ToString() : "", false);
+        _host = AddField(Lang.T("Хост / IP", "Host / IP"), 24, 290, initial != null ? initial.Host : "", false);
+        _port = AddField(Lang.T("Порт", "Port"), 324, 112, initial != null ? initial.Port.ToString() : "", false);
         _y += 66;
 
-        _user = AddField("Логин", 24, 201, initial != null ? initial.User : "", false);
-        _pass = AddField("Пароль", 235, 201, initial != null ? initial.Pass : "", true);
+        _user = AddField(Lang.T("Логин", "Login"), 24, 201, initial != null ? initial.User : "", false);
+        _pass = AddField(Lang.T("Пароль", "Password"), 235, 201, initial != null ? initial.Pass : "", true);
         _y += 70;
 
-        var save = new GradientButton { Text = "Сохранить", Left = 196, Top = _y, Width = 130, Height = 40, BackColor = Theme.Panel };
-        var cancel = new GradientButton { Text = "Отмена", Left = 336, Top = _y, Width = 100, Height = 40, BackColor = Theme.Panel, Secondary = true };
+        var save = new GradientButton { Text = Lang.T("Сохранить", "Save"), Left = 196, Top = _y, Width = 130, Height = 40, BackColor = Theme.Panel };
+        var cancel = new GradientButton { Text = Lang.T("Отмена", "Cancel"), Left = 336, Top = _y, Width = 100, Height = 40, BackColor = Theme.Panel, Secondary = true };
         save.Click += OnOk;
         cancel.Click += (s, e) => { DialogResult = DialogResult.Cancel; };
         Controls.Add(save);
@@ -139,13 +141,13 @@ public class ProxyDialog : Form
         var host = _host.Text.Trim();
         if (host.Length == 0)
         {
-            MessageBox.Show("Укажи хост или IP.");
+            MessageBox.Show(Lang.T("Укажи хост или IP.", "Enter a host or IP."));
             return;
         }
         int port;
         if (!int.TryParse(_port.Text.Trim(), out port) || port < 1 || port > 65535)
         {
-            MessageBox.Show("Порт должен быть числом от 1 до 65535.");
+            MessageBox.Show(Lang.T("Порт должен быть числом от 1 до 65535.", "Port must be a number from 1 to 65535."));
             return;
         }
         Result = new ProxyItem
