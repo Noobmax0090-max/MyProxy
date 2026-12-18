@@ -14,6 +14,10 @@ jobs:
         with:
           dotnet-version: 8.0.x
 
+      - name: Generate app icon
+        shell: pwsh
+        run: powershell -NoProfile -ExecutionPolicy Bypass -File tools/make-icon.ps1 -Out MyProxy/app.ico
+
       - name: Download sing-box and wintun
         shell: pwsh
         run: |
